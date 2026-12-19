@@ -61,7 +61,11 @@ PATH="${HOMEBREW_PYTHONPATH}:$PATH"      # Add Homebrew Python to PATH
 
 # If you install libpq to get psql (via brew install libpq), you need to add
 # this to your path
-PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+# (keg-only; /opt/homebrew on Apple Silicon, /usr/local on the Intel mini)
+for _libpq in /opt/homebrew/opt/libpq/bin /usr/local/opt/libpq/bin; do
+  [ -d "$_libpq" ] && PATH="$_libpq:$PATH"
+done
+unset _libpq
 
 export MYPATHS="/Users/${USER}/src:/Users/${USER}:/Users/${USER}"
 

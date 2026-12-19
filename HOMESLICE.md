@@ -37,10 +37,10 @@ keyboard/browser.
 > binaries in `~/.local/bin` for anything that would trigger a toolchain build.
 
 - [x] brew: workmux, stripe, eza, parallel, tpm
-- [~] `go install` → ~/go/bin: lazygit, glow, cloud-sql-proxy (brew's go-from-source upgrade failed; log `~/go-install.log`)
+- [x] `go install` → ~/go/bin: lazygit, glow, cloud-sql-proxy (brew's go-from-source upgrade failed; log `~/go-install.log`)
 - [ ] Release binaries → `~/.local/bin`: fd, zoxide, yazi, duckdb, pandoc (skip whichever you don't need)
 - [ ] firebase-cli via `npm i -g firebase-tools` (node is already there) instead of brew
-- [~] Postgres: prod/staging are Cloud SQL POSTGRES_17; local dev/test run `postgres:17.7-bookworm` in Docker (colima is running on the mini). Natively the mini only needs the client: `brew install libpq` (18.x, same as laptop; log `~/libpq-install.log`)
+- [x] Postgres: prod/staging are Cloud SQL POSTGRES_17; local dev/test run `postgres:17.7-bookworm` in Docker (colima is running on the mini). Natively the mini only needs the client: `brew install libpq` (18.x, same as laptop); bash_env adds the keg path for either brew prefix
 - [ ] Install tmux plugins on mini (tpm `prefix + I`, or the submodules)
 - [x] Link `~/.local/bin/wm-claude -> ~/src/dotfiles/workmux/bin/wm-claude` (workmux/bin is untracked on the laptop right now)
 - [ ] Move mini's claude to the native installer (it's on brew's /usr/local/bin/claude 2.1.212; laptop runs native 2.1.353, which updates itself)
@@ -48,9 +48,9 @@ keyboard/browser.
 
 ## 3. Auth on mini
 
-- [ ] **(you)** `claude auth login` — currently `loggedIn: false`
-- [ ] **(you)** `gh auth login` — current token is invalid
-- [ ] **(you)** `gcloud auth login --no-launch-browser --force --update-adc` (no localhost redirect over SSH; open the URL on the laptop, paste the code back). `gcloud-reauth` / prefix C-g now does this automatically over SSH
+- [x] **(you)** `claude auth login`
+- [x] **(you)** `gh auth login`
+- [x] **(you)** `gcloud auth login --no-launch-browser --force --update-adc` (no localhost redirect over SSH; open the URL on the laptop, paste the code back). `gcloud-reauth` / prefix C-g now does this automatically over SSH
 - [x] Mini: `~/Local/bin -> ~/src/dotfiles/bin` (tmux gcloud chip + C-g call that path)
 
 ## 4. Claude Code config on mini
