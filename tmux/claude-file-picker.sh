@@ -11,8 +11,42 @@
 # be passed in.)
 #
 # Data is written by the claude-session-files plugin's record.sh hook.
+#
+# Typing or pasting a path also works: absolute, ~/..., or relative to the
+# Claude pane's cwd (quotes/backticks and a trailing :line or :line-line are
+# stripped). When it names an existing file, it's offered as the top row, with
+# preview. With no recorded session the picker is just that path prompt.
 
 set -uo pipefail
+
+# The query path as an absolute existing file, or nothing.
+resolve_query() {
+  local q="$1" base="$2"
+  q="${q#"${q%%[![:space:]]*}"}"; q="${q%"${q##*[![:space:]]}"}"
+  case "$q" in \"*\"|\'*\'|\`*\`) q="${q:1:${#q}-2}" ;; esac
+  q="$(printf '%s' "$q" | sed -E 's/:[0-9]+(-[0-9]+|:[0-9]+)?$//')"
+  [ -n "$q" ] || return 0
+  case "$q" in
+    "~") q="$HOME" ;;
+    "~/"*) q="$HOME/${q#"~/"}" ;;
+    /*) ;;
+    *) q="$base/$q" ;;
+  esac
+  [ -f "$q" ] && printf '%s' "$q"
+}
+
+# fzf reload hook: the typed path's row (if it resolves) above the session list.
+# The row's display is the query itself, so it always matches the query.
+if [ "${1:-}" = --list ]; then
+  p="$(resolve_query "${4:-}" "$2")"
+  if [ -n "$p" ]; then
+    printf '%s\t%s\n' "$4" "$p"
+    awk -F'\t' -v p="$p" '$2 != p' "$3"
+  else
+    cat "$3"
+  fi
+  exit 0
+fi
 
 # Resolve the origin pane (the one focused when the popup opened). A display-popup
 # does NOT expand formats in its shell-command arg and runs with $TMUX_PANE unset,
@@ -52,12 +86,12 @@ if [ -z "$sid" ] && [ -n "$origin" ]; then
   fi
 fi
 
-[ -n "$sid" ] || { note "No Claude session recorded for this pane/window."; exit 0; }
+# No session (or no files yet) still opens the picker, for typed/pasted paths.
+log=""
+[ -n "$sid" ] && log="$state/sessions/$sid.log"
 
-log="$state/sessions/$sid.log"
-[ -f "$log" ] || { note "No files recorded yet for this session."; exit 0; }
-
-# Display paths relative to the Claude pane's cwd (else ~-abbreviated).
+# Display paths relative to the Claude pane's cwd (else ~-abbreviated). The
+# same cwd anchors relative paths typed into the picker.
 base="$(tmux display-message -p -t "${sid_pane:-$origin}" '#{pane_current_path}' 2>/dev/null || true)"
 [ -n "$base" ] || base="/nonexistent"  # never match, never strip "/"
 display_path() {
@@ -71,14 +105,25 @@ display_path() {
 # Newest first, de-duplicated, existing files only. Lines are
 # "<display>\t<absolute path>"; fzf shows field 1, previews/opens field 2.
 existing=""
-while IFS= read -r f || [ -n "$f" ]; do
-  [ -n "$f" ] && [ -e "$f" ] && existing="${existing}$(display_path "$f")"$'\t'"${f}"$'\n'
-done < <(tail -r "$log" | awk '!seen[$0]++')
-[ -n "$existing" ] || { note "No existing files to show for this session."; exit 0; }
+if [ -n "$log" ] && [ -f "$log" ]; then
+  while IFS= read -r f || [ -n "$f" ]; do
+    [ -n "$f" ] && [ -e "$f" ] && existing="${existing}$(display_path "$f")"$'\t'"${f}"$'\n'
+  done < <(tail -r "$log" | awk '!seen[$0]++')
+fi
+prompt='claude files > '
+[ -n "$existing" ] || prompt='path > '
 
-out="$(printf '%s' "$existing" | fzf \
-  --prompt='claude files > ' \
-  --header='enter: open   ctrl-o: open in new Ghostty window' \
+listfile="$(mktemp -t claude-file-picker)"
+trap 'rm -f "$listfile"' EXIT
+printf '%s' "$existing" > "$listfile"
+rbase="$base"
+[ "$rbase" = /nonexistent ] && rbase="$PWD"
+reload="$(printf '%q --list %q %q' "$0" "$rbase" "$listfile") {q}"
+
+out="$(fzf < "$listfile" \
+  --prompt="$prompt" \
+  --header='enter: open   ctrl-o: new Ghostty window   or paste any path' \
+  --bind "change:reload-sync:$reload" \
   --expect=ctrl-o \
   --delimiter=$'\t' --with-nth=1 --keep-right \
   --preview 'bat --color=always --style=numbers --line-range=:500 {2} 2>/dev/null || cat {2}' \
@@ -140,9 +185,19 @@ case "$mode" in
       || note "Couldn't open a Ghostty window (Automation permission?)."
     ;;
   *)
-    # Full-height left split in the origin's window, matching toggle-side-pane.sh.
+    # Split beside the origin pane, matching toggle-side-pane.sh: the workmux
+    # sidebar stays at the window edge, side from @side_pane_side.
     qsel="$(printf '%q' "$sel")"
-    newp="$(tmux split-window -fbh -l 40% -c "$(dirname "$sel")" -t "$origin" \
+    target="$origin"
+    case "$(tmux display -p -t "$origin" '#{pane_start_command}' 2>/dev/null)" in
+      *_sidebar-run*)
+        target=$(tmux list-panes -t "$origin" -F '#{pane_width} #{pane_id} #{pane_start_command}' |
+          grep -v '_sidebar-run' | sort -rn | awk 'NR == 1 { print $2 }')
+        ;;
+    esac
+    before=-b
+    [ "$(tmux show -gqv @side_pane_side)" = right ] && before=
+    newp="$(tmux split-window -h $before -l 40% -c "$(dirname "$sel")" -t "$target" \
               -P -F '#{pane_id}' "$cmd $qsel" 2>/dev/null)" || exit 0
     [ -n "$newp" ] && tmux select-pane -t "$newp" 2>/dev/null
     ;;

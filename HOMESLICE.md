@@ -1,0 +1,85 @@
+# homeslice: Claude Code primary machine — task list
+
+Goal: one command on the MacBook (`hs`) → land in a persistent tmux session on
+the Mac mini (`homeslice`, Intel, macOS 15, over Tailscale) with Claude Code and
+the same config as the laptop.
+
+Background: `~/src/homeslice-remote-claude-code-setup.md` on the mini (July
+plan: power, keys, Tailscale, break-glass). Most of that was done.
+
+Legend: `[x]` done · `[ ]` todo · `[~]` in progress · **(you)** needs you at a
+keyboard/browser.
+
+## Already in place (verified 2026-12-19)
+
+- [x] Key-based SSH laptop → mini (`ssh homeslice`), `hs` alias runs `tmux new -A -s main`
+- [x] Power: sleep 0, autorestart 1, womp 1; FileVault off; auto-login as lritter
+- [x] Tailscale up on both ends (direct connection)
+- [x] Mini → GitHub SSH key works (`ssh -T git@github.com`)
+- [x] Mini has brew (/usr/local), tmux 3.7b, claude 2.1.212, mosh, gh, node, rg, fzf, jq, uv, starship, direnv, nvim
+- [x] Dotfiles symlinked on mini (~/.bash_profile, ~/.bashrc, ~/.config/tmux, ~/.claude/skills)
+- [x] tmux.conf already picks the right bash per brew prefix and has `allow-passthrough on`
+- [x] Ghostty terminfo installed on mini
+
+## 1. Sync dotfiles (blocks most of the rest)
+
+- [ ] Commit + push laptop's uncommitted dotfiles changes (tmux, workmux, deleted skills)
+- [ ] Mini: `git pull` (27 behind) + `git submodule update --init --recursive`
+- [ ] Mini: link `~/.config/workmux -> ~/src/dotfiles/workmux`
+
+## 2. Tools on mini
+
+> **Homebrew gotcha:** Intel + macOS 15 is a Tier 3 platform. Homebrew no longer
+> builds Intel bottles, so most formulae compile from source. Go tools are quick
+> (brew's go is installed). Rust tools pull in Rust + LLVM (hours), pandoc pulls
+> in GHC, and `postgresql@14` is disabled outright. Prefer upstream release
+> binaries in `~/.local/bin` for anything that would trigger a toolchain build.
+
+- [~] brew (quick builds): workmux, stripe, eza, parallel, tpm, lazygit, glow, cloud-sql-proxy (log: `~/brew-install.log` on mini)
+- [ ] Release binaries → `~/.local/bin`: fd, zoxide, yazi, duckdb, pandoc (skip whichever you don't need)
+- [ ] firebase-cli via `npm i -g firebase-tools` (node is already there) instead of brew
+- [ ] psql: postgresql@14 is disabled in brew; decide on libpq / a newer postgres / Postgres.app
+- [ ] Install tmux plugins on mini (tpm `prefix + I`, or the submodules)
+- [ ] Link `~/.local/bin/wm-claude -> ~/src/dotfiles/workmux/bin/wm-claude` (workmux/bin is untracked on the laptop right now)
+- [ ] Move mini's claude to the native installer (it's on brew's /usr/local/bin/claude 2.1.212; laptop runs native 2.1.353, which updates itself)
+- [ ] `uv tool install pyright` (the pyright-lsp plugin is enabled)
+
+## 3. Auth on mini
+
+- [ ] **(you)** `claude auth login` — currently `loggedIn: false`
+- [ ] **(you)** `gh auth login` — current token is invalid
+- [ ] **(you)** `gcloud auth login` + `gcloud auth application-default login` (SupplyTrace)
+
+## 4. Claude Code config on mini
+
+- [ ] Port `~/.claude/settings.json` from laptop (current on mini is from July). Machine-specific bits to adjust:
+  - notify hook (terminal-notifier would pop up on the mini, not the laptop) → see §5
+  - drop tldraw-offline SubagentStart hook (that path only exists on the laptop)
+  - `additionalDirectories` path
+  - `voice` (no mic over SSH): leave it on, it just won't do anything remotely
+- [ ] Add marketplaces + install the enabled plugins (lritter-agent-skills, supply-trace, anthropic-plugin-directory, claude-plugins-official)
+- [ ] User-scope MCP servers: notion, context7
+- [ ] Copy `~/.claude/agents/`, `~/.claude/commands/`
+- [ ] Decide: copy `~/.claude/projects/*/memory/` across (paths match, so it would just work)?
+- [ ] Decide: track settings.json in dotfiles, or keep copying it by hand?
+
+## 5. Making remote feel local
+
+- [ ] Notifications: have notify.sh send OSC 9/777 through tmux passthrough so Ghostty on the laptop shows them (fall back to terminal-notifier when local)
+- [ ] Clipboard: confirm tmux copy → OSC 52 → laptop clipboard works over SSH
+- [ ] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste):
+  - [ ] Laptop: screenshots → `~/Screenshots`; LaunchAgent (WatchPaths) copies new files to `homeslice:~/Screenshots/` and updates `latest.png`
+  - [ ] Laptop: `clip2hs`: clipboard image → pngpaste → scp to mini → clipboard becomes the remote path; bind to a hotkey
+- [x] Voice input: accepted loss (no mic over SSH)
+
+## 6. Repos + secrets on mini
+
+- [ ] Clone the active repos: supply-trace-fe, agent-skills, tabprint, kindledeck, cowork-skills (supply-trace-be is already there; pull it)
+- [ ] **(you)** Copy secrets the agent must not read: `.envrc`/`.env`, `supply-trace-be/.local`, etc.
+- [ ] Check the SupplyTrace dev stack (`make dev-up`, colima/docker) runs on the Intel mini
+
+## 7. The one command
+
+- [ ] Make `hs` robust: reconnect loop on drop, attach `main`, set the terminal tab title
+- [ ] Optional: LaunchAgent to pre-create the tmux `main` session at login
+- [ ] Acceptance test: real power cycle → `hs` → `claude` works with no prompts

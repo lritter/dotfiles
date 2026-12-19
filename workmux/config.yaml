@@ -27,6 +27,15 @@ pre_remove:
   - 'stdev="$WM_PROJECT_ROOT/.local/bin/stdev"; if [ -x "$stdev" ]; then "$stdev" down "$WM_HANDLE" || true; fi'
   - "<cleanup-node-modules>"
 
+# Agents run through bin/wm-claude (on PATH via ~/.local/bin), which closes the
+# pane when Claude exits cleanly instead of leaving its login shell behind.
+# `type: claude` keeps prompt injection and status tracking.
+agents:
+  wm-claude:
+    type: claude
+    command: wm-claude
+agent: wm-claude
+
 panes:
   - command: <agent>
     focus: true

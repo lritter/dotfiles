@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs Claude in a workmux pane, then closes the pane on a clean exit, so
+# /exit or ctrl-D doesn't leave the pane's login shell behind. A non-zero exit
+# keeps the pane (and its shell) so the error stays readable.
+# Wired up as a named agent (type: claude) in ../config.yaml.
+claude "$@"
+rc=$?
+if [ "$rc" -eq 0 ] && [ -n "${TMUX_PANE:-}" ]; then
+  tmux kill-pane -t "$TMUX_PANE"
+fi
+exit "$rc"
