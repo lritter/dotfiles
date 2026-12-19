@@ -23,9 +23,10 @@ keyboard/browser.
 
 ## 1. Sync dotfiles (blocks most of the rest)
 
-- [ ] Commit + push laptop's uncommitted dotfiles changes (tmux, workmux, deleted skills)
-- [ ] Mini: `git pull` (27 behind) + `git submodule update --init --recursive`
-- [ ] Mini: link `~/.config/workmux -> ~/src/dotfiles/workmux`
+- [x] Commit + push laptop's uncommitted dotfiles changes (tmux, workmux, deleted skills); ignore skills/.trash + skills/synced
+- [x] Mini: `git pull` (27 behind) + `git submodule update --init --recursive`
+- [x] Mini: link `~/.config/workmux`, `~/.config/direnv`, `~/.config/yazi`
+- [x] `.bashrc`: guard laptop-only leaf completion (it errored on the mini)
 
 ## 2. Tools on mini
 
@@ -35,12 +36,13 @@ keyboard/browser.
 > in GHC, and `postgresql@14` is disabled outright. Prefer upstream release
 > binaries in `~/.local/bin` for anything that would trigger a toolchain build.
 
-- [~] brew (quick builds): workmux, stripe, eza, parallel, tpm, lazygit, glow, cloud-sql-proxy (log: `~/brew-install.log` on mini)
+- [x] brew: workmux, stripe, eza, parallel, tpm
+- [~] `go install` → ~/go/bin: lazygit, glow, cloud-sql-proxy (brew's go-from-source upgrade failed; log `~/go-install.log`)
 - [ ] Release binaries → `~/.local/bin`: fd, zoxide, yazi, duckdb, pandoc (skip whichever you don't need)
 - [ ] firebase-cli via `npm i -g firebase-tools` (node is already there) instead of brew
 - [ ] psql: postgresql@14 is disabled in brew; decide on libpq / a newer postgres / Postgres.app
 - [ ] Install tmux plugins on mini (tpm `prefix + I`, or the submodules)
-- [ ] Link `~/.local/bin/wm-claude -> ~/src/dotfiles/workmux/bin/wm-claude` (workmux/bin is untracked on the laptop right now)
+- [x] Link `~/.local/bin/wm-claude -> ~/src/dotfiles/workmux/bin/wm-claude` (workmux/bin is untracked on the laptop right now)
 - [ ] Move mini's claude to the native installer (it's on brew's /usr/local/bin/claude 2.1.212; laptop runs native 2.1.353, which updates itself)
 - [ ] `uv tool install pyright` (the pyright-lsp plugin is enabled)
 
