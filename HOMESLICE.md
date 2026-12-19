@@ -43,7 +43,7 @@ keyboard/browser.
 - [x] Postgres: prod/staging are Cloud SQL POSTGRES_17; local dev/test run `postgres:17.7-bookworm` in Docker (colima is running on the mini). Natively the mini only needs the client: `brew install libpq` (18.x, same as laptop); bash_env adds the keg path for either brew prefix
 - [ ] Install tmux plugins on mini (tpm `prefix + I`, or the submodules)
 - [x] Link `~/.local/bin/wm-claude -> ~/src/dotfiles/workmux/bin/wm-claude` (workmux/bin is untracked on the laptop right now)
-- [ ] Move mini's claude to the native installer (it's on brew's /usr/local/bin/claude 2.1.212; laptop runs native 2.1.353, which updates itself)
+- [x] Move mini's claude to the native installer (now 2.1.353, same as laptop; brew cask removed) (it's on brew's /usr/local/bin/claude 2.1.212; laptop runs native 2.1.353, which updates itself)
 - [ ] `uv tool install pyright` (the pyright-lsp plugin is enabled)
 
 ## 3. Auth on mini
@@ -55,20 +55,22 @@ keyboard/browser.
 
 ## 4. Claude Code config on mini
 
-- [ ] Port `~/.claude/settings.json` from laptop (current on mini is from July). Machine-specific bits to adjust:
+- [x] Port `~/.claude/settings.json` from laptop (per-machine copy; backup `settings.json.bak-pre-port-*` on mini). Changes from the laptop's version:
   - notify hook (terminal-notifier would pop up on the mini, not the laptop) → see §5
   - drop tldraw-offline SubagentStart hook (that path only exists on the laptop)
   - `additionalDirectories` path
   - `voice` (no mic over SSH): leave it on, it just won't do anything remotely
-- [ ] Add marketplaces + install the enabled plugins (lritter-agent-skills, supply-trace, anthropic-plugin-directory, claude-plugins-official)
-- [ ] User-scope MCP servers: notion, context7
-- [ ] Copy `~/.claude/agents/`, `~/.claude/commands/`
+- [x] Add marketplaces + install all 13 enabled plugins (slack/stripe needed the newer Claude)
+- [x] User-scope MCP: context7 connected. `notion` added but can't read the keychain over SSH; it isn't logged in on the laptop either (the claude.ai Notion connector is what gets used), so consider removing it on both
+- [x] Copy `~/.claude/agents/`, `~/.claude/commands/` (tldraw-offline agent is laptop-only in practice)
 - [x] Memory sync: private repo `lritter/claude-memory`, working tree = `~/.claude/projects`, tracks only `*/memory/**`
   - `claude/bin/memory-sync.sh`: `pull` on SessionStart, `push` on Stop (both detach); `now` to sync by hand
   - MEMORY.md merges with `merge=union`; duplicate index lines dropped after each sync
   - HTTPS + `gh auth git-credential`, so no 1Password prompts; log at `~/.cache/claude-memory-sync.log`
   - Tested: concurrent appends from both machines merge; dedupe works
-- [ ] Decide: track settings.json in dotfiles, or keep copying it by hand?
+- [ ] Later, maybe: private `lritter/claude-settings` repo symlinked on both (dotfiles is public and settings.json holds SupplyTrace internals; symlinks were tested and work)
+
+- [ ] Login keychain is locked from SSH (`User interaction is not allowed`) even though auto-login is running. Matters for any MCP server with OAuth tokens. Fix: **(you)** `security unlock-keychain` once over SSH, then `security set-keychain-settings ~/Library/Keychains/login.keychain-db` (no timeout, no lock on sleep), then check it survives a reboot
 
 ## 5. Making remote feel local
 
