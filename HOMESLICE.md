@@ -63,7 +63,11 @@ keyboard/browser.
 - [ ] Add marketplaces + install the enabled plugins (lritter-agent-skills, supply-trace, anthropic-plugin-directory, claude-plugins-official)
 - [ ] User-scope MCP servers: notion, context7
 - [ ] Copy `~/.claude/agents/`, `~/.claude/commands/`
-- [ ] Decide: copy `~/.claude/projects/*/memory/` across (paths match, so it would just work)?
+- [x] Memory sync: private repo `lritter/claude-memory`, working tree = `~/.claude/projects`, tracks only `*/memory/**`
+  - `claude/bin/memory-sync.sh`: `pull` on SessionStart, `push` on Stop (both detach); `now` to sync by hand
+  - MEMORY.md merges with `merge=union`; duplicate index lines dropped after each sync
+  - HTTPS + `gh auth git-credential`, so no 1Password prompts; log at `~/.cache/claude-memory-sync.log`
+  - Tested: concurrent appends from both machines merge; dedupe works
 - [ ] Decide: track settings.json in dotfiles, or keep copying it by hand?
 
 ## 5. Making remote feel local
