@@ -70,7 +70,8 @@ keyboard/browser.
   - Tested: concurrent appends from both machines merge; dedupe works
 - [ ] Later, maybe: private `lritter/claude-settings` repo symlinked on both (dotfiles is public and settings.json holds SupplyTrace internals; symlinks were tested and work)
 
-- [ ] Login keychain is locked from SSH (`User interaction is not allowed`) even though auto-login is running. Matters for any MCP server with OAuth tokens. Fix: **(you)** `security unlock-keychain` once over SSH, then `security set-keychain-settings ~/Library/Keychains/login.keychain-db` (no timeout, no lock on sleep), then check it survives a reboot
+- [x] Keychain: unlock is per security session. Fresh SSH sessions see it locked; the tmux server you unlocked it in stays unlocked (`no-timeout` set), and Claude there reads MCP tokens fine (verified 2026-12-19)
+  - After a reboot, a new tmux server starts locked → solved by the step 7 LaunchAgent (tmux started in the auto-login desktop session, whose keychain is already unlocked). Fallback: `hs` runs `security unlock-keychain` when it starts a new tmux server
 
 ## 5. Making remote feel local
 
@@ -90,5 +91,5 @@ keyboard/browser.
 ## 7. The one command
 
 - [ ] Make `hs` robust: reconnect loop on drop, attach `main`, set the terminal tab title
-- [ ] Optional: LaunchAgent to pre-create the tmux `main` session at login
+- [ ] LaunchAgent to start the tmux `main` session at login. No longer optional: it puts tmux (and Claude) in the auto-login desktop session, whose keychain is unlocked, so no password after reboots
 - [ ] Acceptance test: real power cycle → `hs` → `claude` works with no prompts
