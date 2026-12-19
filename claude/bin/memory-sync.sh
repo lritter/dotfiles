@@ -50,6 +50,7 @@ trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 dedupe_indexes() {
   local f changed=1
   while IFS= read -r f; do
+    f="./$f" # project dirs start with '-'; keep tools from reading them as options
     [ -f "$f" ] || continue
     # Keep blank lines; drop repeated non-blank lines, first occurrence wins.
     awk 'NF == 0 || !seen[$0]++' "$f" >"$f.tmp" && if ! cmp -s "$f" "$f.tmp"; then
