@@ -77,12 +77,14 @@ keyboard/browser.
 
 - [ ] PARKED: OSC 777 notifications mini → tmux → ssh → Ghostty. Ghostty `desktop-notifications = true` and macOS permission granted (2026-12-19), but test notifications still don't appear, even sent to a pane that isn't in front. Next test: write the OSC straight to the laptop's hs tty to split Ghostty from tmux/ssh. Meanwhile: Claude's own push notifications to the phone (`agentPushNotifEnabled`, currently false on both)
 - [ ] Clipboard: confirm tmux copy → OSC 52 → laptop clipboard works over SSH
-- [x] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste). All in `dotfiles/screenshots/`, laptop install via `screenshots/setup.sh`:
-  - screenshots save to `~/Screenshots`; `clipwatch` (Swift LaunchAgent) saves every clipboard image there as `clip-*.png` (skips Finder file copies, password-manager items, repeats)
-  - `sync.sh` LaunchAgent (WatchPaths) rsyncs to `homeslice:~/Screenshots` within a few seconds; `latest.png` → newest
-  - own key `~/.ssh/screenshots_sync` (no 1Password prompts); on the mini it may only run `receive.sh`, which accepts only the exact rsync shape (tested: shell, `--log-file=`, `../` refused). Log: `~/Library/Logs/screenshots-receive.log`
-  - `/shot [n] [instruction]` slash command (both machines) reads the newest image(s); verified on the mini
-  - Not done: retention. Files pile up on both sides (deletes don't propagate to the mini)
+- [x] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste; Claude Code doesn't document image paste over SSH. Ghostty 1.4 has OSC 5522, see anthropics/claude-code#42712). All in `dotfiles/screenshots/`, laptop install via `screenshots/setup.sh`:
+  - screenshots save to `~/Screenshots` and sync automatically (`sync.sh` LaunchAgent, WatchPaths); `latest.png` → newest
+  - clipboard images are opt-in only: copy, press the shortcut (`clipsave.sh`), Cmd+V. Saves to `~/Screenshots/clip-*.png`, syncs, puts the path on the clipboard. Tink = ok, Basso = no image, Funk = saved but sync failed
+  - drag any `~/Screenshots` file into a remote Claude session: same path on both machines
+  - retention 7 days: the mini prunes everything older; the laptop prunes old clip-*.png only; older files aren't re-sent
+  - own key `~/.ssh/screenshots_sync` (no 1Password prompts); on the mini it may only run `receive.sh` (exact rsync shape; shell, `--log-file=`, `../` refused). Log: `~/Library/Logs/screenshots-receive.log`
+  - `/shot [n] [instruction]` slash command (both machines) reads the newest image(s)
+  - [ ] **(you)** Shortcuts keyboard shortcut for `clipsave.sh`
 - [x] Claude push notifications to the phone: `agentPushNotifEnabled: true` on the mini
 - [x] Voice input: accepted loss (no mic over SSH)
 
