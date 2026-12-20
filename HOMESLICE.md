@@ -77,9 +77,13 @@ keyboard/browser.
 
 - [ ] PARKED: OSC 777 notifications mini → tmux → ssh → Ghostty. Ghostty `desktop-notifications = true` and macOS permission granted (2026-12-19), but test notifications still don't appear, even sent to a pane that isn't in front. Next test: write the OSC straight to the laptop's hs tty to split Ghostty from tmux/ssh. Meanwhile: Claude's own push notifications to the phone (`agentPushNotifEnabled`, currently false on both)
 - [ ] Clipboard: confirm tmux copy → OSC 52 → laptop clipboard works over SSH
-- [ ] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste):
-  - [ ] Laptop: screenshots → `~/Screenshots`; LaunchAgent (WatchPaths) copies new files to `homeslice:~/Screenshots/` and updates `latest.png`
-  - [ ] Laptop: `clip2hs`: clipboard image → pngpaste → scp to mini → clipboard becomes the remote path; bind to a hotkey
+- [x] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste). All in `dotfiles/screenshots/`, laptop install via `screenshots/setup.sh`:
+  - screenshots save to `~/Screenshots`; `clipwatch` (Swift LaunchAgent) saves every clipboard image there as `clip-*.png` (skips Finder file copies, password-manager items, repeats)
+  - `sync.sh` LaunchAgent (WatchPaths) rsyncs to `homeslice:~/Screenshots` within a few seconds; `latest.png` → newest
+  - own key `~/.ssh/screenshots_sync` (no 1Password prompts); on the mini it may only run `receive.sh`, which accepts only the exact rsync shape (tested: shell, `--log-file=`, `../` refused). Log: `~/Library/Logs/screenshots-receive.log`
+  - `/shot [n] [instruction]` slash command (both machines) reads the newest image(s); verified on the mini
+  - Not done: retention. Files pile up on both sides (deletes don't propagate to the mini)
+- [x] Claude push notifications to the phone: `agentPushNotifEnabled: true` on the mini
 - [x] Voice input: accepted loss (no mic over SSH)
 
 ## Open decisions

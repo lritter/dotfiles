@@ -18,6 +18,8 @@ cd "$DIR" || exit 0
 newest=$(ls -t | grep -vx 'latest.png' | grep -iE '\.(png|jpe?g|gif|heic|webp|tiff?)$' | head -1)
 if [ -n "$newest" ] && [ "$(readlink latest.png 2>/dev/null)" != "$newest" ]; then
   ln -sfn "$newest" latest.png
+elif [ -z "$newest" ] && [ -L latest.png ]; then
+  rm -f latest.png
 fi
 
 exec rsync -a --exclude '.*' \
