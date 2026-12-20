@@ -97,11 +97,18 @@ with_url_copy() {
     "$@"
     return
   fi
+  # bash `read` handles each line as it arrives; grep would buffer input and
+  # only match once gcloud stops waiting for the code, which is too late.
   "$@" 2> >(tee /dev/stderr | {
-    url=$(grep -m1 -oE 'https://accounts\.google\.com/[^[:space:]]+')
-    if [ -n "$url" ] && printf '%s' "$url" | tmux load-buffer -w - 2>/dev/null; then
-      printf '\n(Sign-in URL copied to your clipboard; paste it into a browser.)\n' >&2
-    fi
+    re='(https://accounts\.google\.com/[^[:space:]]+)'
+    while IFS= read -r line; do
+      if [[ "$line" =~ $re ]]; then
+        if printf '%s' "${BASH_REMATCH[1]}" | tmux load-buffer -w - 2>/dev/null; then
+          printf '(Sign-in URL copied to your clipboard; paste it into a browser.)\n' >&2
+        fi
+        break
+      fi
+    done
     cat >/dev/null # keep draining so tee never hits a closed pipe
   })
 }
