@@ -1,0 +1,47 @@
+#!/bin/bash
+# hs: attach to the tmux "main" session on homeslice, and reconnect if the
+# connection drops (laptop sleep, Wi-Fi change). Detaching (prefix d) or
+# closing tmux exits normally.
+#
+#   hs            attach to main
+#   hs <session>  attach to (or create) another tmux session
+#
+# If no tmux server is running on the mini (its login LaunchAgent normally
+# starts one; see homeslice/setup-mini.sh), the server gets started from this
+# SSH session instead. That server's keychain starts locked, so unlock it first.
+
+set -u
+HOST="${HS_HOST:-homeslice}"
+SESSION="${1:-main}"
+TMUX_BIN=/usr/local/bin/tmux
+
+remote="if ! $TMUX_BIN has-session 2>/dev/null; then \
+  echo 'hs: no tmux server running; starting one from SSH (unlocking keychain for it)'; \
+  security unlock-keychain ~/Library/Keychains/login.keychain-db; fi; \
+  exec $TMUX_BIN new-session -A -s '$SESSION'"
+
+printf '\033]0;%s\007' "hs: $SESSION"
+quick_fails=0
+while :; do
+  start=$SECONDS
+  ssh -t \
+    -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o ConnectTimeout=10 \
+    "$HOST" "$remote"
+  rc=$?
+  # 255 = ssh itself failed (network gone, timeout, auth). Anything else came
+  # from the remote side, e.g. a detach (0): stop.
+  [ "$rc" -eq 255 ] || exit "$rc"
+  # A session that dies within seconds, again and again, is a connect/auth
+  # problem (1Password locked, mini down), not a dropped link: give up.
+  if [ $((SECONDS - start)) -lt 15 ]; then
+    quick_fails=$((quick_fails + 1))
+  else
+    quick_fails=0
+  fi
+  if [ "$quick_fails" -ge 5 ]; then
+    echo "hs: can't reach $HOST (5 quick failures). Is 1Password unlocked? Is the mini up?" >&2
+    exit 255
+  fi
+  echo "hs: connection lost; reconnecting in 2s (Ctrl-C to stop)" >&2
+  sleep 2
+done
