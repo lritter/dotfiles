@@ -84,7 +84,7 @@ keyboard/browser.
   - retention 7 days: the mini prunes everything older; the laptop prunes old clip-*.png only; older files aren't re-sent
   - own key `~/.ssh/screenshots_sync` (no 1Password prompts); on the mini it may only run `receive.sh` (exact rsync shape; shell, `--log-file=`, `../` refused). Log: `~/Library/Logs/screenshots-receive.log`
   - `/shot [n] [instruction]` slash command (both machines) reads the newest image(s)
-  - [ ] **(you)** Shortcuts keyboard shortcut for `clipsave.sh`
+  - [x] **(you)** Shortcuts keyboard shortcut for `clipsave.sh` (verified 2026-12-19)
 - [x] Claude push notifications to the phone: `agentPushNotifEnabled: true` on the mini
 - [x] Voice input: accepted loss (no mic over SSH)
 
@@ -100,6 +100,6 @@ keyboard/browser.
 
 ## 7. The one command
 
-- [ ] Make `hs` robust: reconnect loop on drop, attach `main`, set the terminal tab title
-- [ ] LaunchAgent to start the tmux `main` session at login. No longer optional: it puts tmux (and Claude) in the auto-login desktop session, whose keychain is unlocked, so no password after reboots
+- [x] `hs` (dotfiles/bin, on PATH on both): attach/create tmux session (default `main`), reconnect on drop (ssh exit 255), give up after 5 quick failures, set tab title. Falls back to starting tmux from SSH + `security unlock-keychain` if no server is running. `ssh hs` alias still works
+- [x] LaunchAgent `io.lritter.tmux-main` on the mini (`homeslice/setup-mini.sh`): starts tmux `main` at login in the desktop session, so its keychain is unlocked after reboots. Creation path only verifiable by rebooting
 - [ ] Acceptance test: real power cycle → `hs` → `claude` works with no prompts
