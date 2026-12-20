@@ -2,7 +2,8 @@
 # Laptop setup for screenshots → homeslice. Safe to re-run.
 #
 #   - macOS screenshots save to ~/Screenshots
-#   - clipwatch (LaunchAgent): clipboard images → ~/Screenshots/clip-*.png
+#   - clipsave (on demand, via a Shortcuts keyboard shortcut running clipsave.sh):
+#     clipboard image → ~/Screenshots/clip-*.png → synced → path on clipboard
 #   - screenshots-sync (LaunchAgent): ~/Screenshots → homeslice:~/Screenshots
 #   - ~/.ssh/screenshots_sync: key the sync uses; prints the authorized_keys
 #     line to install on homeslice (restricted to screenshots/receive.sh)
@@ -23,8 +24,10 @@ if [ "$(defaults read com.apple.screencapture location 2>/dev/null || true)" != 
   killall SystemUIServer 2>/dev/null || true
 fi
 
-# 2. clipwatch binary
-swiftc -O -o "$BIN/clipwatch" "$HERE/clipwatch.swift"
+# 2. clipsave binary (and remove the old always-on clipwatch, if present)
+swiftc -O -o "$BIN/clipsave" "$HERE/clipsave.swift"
+launchctl bootout "gui/$UID_NUM/io.lritter.clipwatch" 2>/dev/null || true
+rm -f "$AGENTS/io.lritter.clipwatch.plist" "$BIN/clipwatch"
 
 # 3. Sync key
 if [ ! -f "$KEY" ]; then
@@ -50,15 +53,11 @@ EOF
   launchctl bootstrap "gui/$UID_NUM" "$plist"
 }
 
-write_agent io.lritter.clipwatch "  <key>ProgramArguments</key><array><string>$BIN/clipwatch</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ProcessType</key><string>Background</string>"
-
 write_agent io.lritter.screenshots-sync "  <key>ProgramArguments</key><array><string>$HERE/sync.sh</string></array>
   <key>WatchPaths</key><array><string>$DIR</string></array>
   <key>RunAtLoad</key><true/>
   <key>ThrottleInterval</key><integer>2</integer>"
 
-echo "Installed. On homeslice, append this line to ~/.ssh/authorized_keys:"
+echo "Installed. Bind $HERE/clipsave.sh to a key with a Shortcuts \"Run Shell Script\" action."
+echo "On homeslice, append this line to ~/.ssh/authorized_keys:"
 echo "restrict,command=\"/Users/$USER/src/dotfiles/screenshots/receive.sh\" $(cat "$KEY.pub")"

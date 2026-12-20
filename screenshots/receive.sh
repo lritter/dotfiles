@@ -14,6 +14,8 @@ cmd="${SSH_ORIGINAL_COMMAND:-}"
 if [[ "$cmd" =~ ^rsync\ --server(\ -[A-Za-z]+|\ --dirs)*\ \.\ Screenshots/$ ]]; then
   echo "$(date '+%F %T') ok $cmd" >>"$LOG"
   mkdir -p "$HOME/Screenshots"
+  # Retention: the mini keeps only recent images (matches sync.sh's window).
+  find "$HOME/Screenshots" -maxdepth 1 \( -type f -o -type l \) -mtime +7 -delete
   cd "$HOME" || exit 1
   # shellcheck disable=SC2086
   exec $cmd
