@@ -94,9 +94,17 @@ keyboard/browser.
 
 ## 6. Repos + secrets on mini
 
-- [ ] Clone the active repos: supply-trace-fe, agent-skills, tabprint, kindledeck, cowork-skills (supply-trace-be is already there; pull it)
-- [ ] **(you)** Copy secrets the agent must not read: `.envrc`/`.env`, `supply-trace-be/.local`, etc.
-- [ ] Check the SupplyTrace dev stack (`make dev-up`, colima/docker) runs on the Intel mini
+supply-trace-be (`~/SupplyTrace/src/supply-trace-be`, up to date at 517cca45):
+- [x] `.git/hooks/post-checkout` → `dev/hooks/post-checkout`; `pre-commit install` done
+- [x] Copied (gitignored): `.local/git-hooks/new-worktree.sh`, `.envrc`, `CLAUDE.local.md`, `.claude/settings.local.json`
+- [x] `.local/ai`: files changed in the last 30 days (1,607 files, 407 MB: plans, hub, adr-eval). Mini is the source of truth from now on; older plans stay on the laptop
+- [x] Python 3.12.13 via `uv python install` (`python3.12` on PATH); main `.venv` with `.[dev,app,pipeline,cicd]`. pyarrow, apache_beam, fastapi, sqlalchemy, bigquery, supplytrace all import on Intel
+- [x] Worktree test (2026-12-19): `git worktree add` → hook linked .envrc/.local/CLAUDE.local.md/settings.local.json, direnv allowed, venv + `pnpm install` OK (27s). Test worktree removed
+- [ ] **(you)** `scp -r ~/SupplyTrace/src/supply-trace-be/.local/env homeslice:SupplyTrace/src/supply-trace-be/.local/` (test.env + local/.env; secrets, the agent doesn't read them)
+- [ ] `pnpm approve-builds` in `supplytrace/trace-app`: pnpm skipped build scripts for @firebase/util, esbuild, protobufjs, sharp, unrs-resolver, workerd (check how the laptop's install handles these first)
+- [ ] Beam GCP IO needs the `pipeline_gcp` extra (`apache-beam[gcp]`), which neither the main venv nor `new-worktree.sh` installs. Laptop's venv only has apitools from an old install (Beam 2.70, outside today's `>=2.73,<2.79`). Decide whether to add it on the mini / to the worktree script
+- [ ] Check the SupplyTrace dev stack (`make dev-up`, colima/docker) runs on the Intel mini (needs the env files above)
+- [ ] Clone the other active repos: supply-trace-fe, agent-skills, tabprint, kindledeck, cowork-skills
 
 ## 7. The one command
 
