@@ -75,12 +75,16 @@ keyboard/browser.
 
 ## 5. Making remote feel local
 
-- [ ] Notifications: have notify.sh send OSC 9/777 through tmux passthrough so Ghostty on the laptop shows them (fall back to terminal-notifier when local)
+- [ ] PARKED: OSC 777 notifications mini → tmux → ssh → Ghostty. Ghostty `desktop-notifications = true` and macOS permission granted (2026-12-19), but test notifications still don't appear, even sent to a pane that isn't in front. Next test: write the OSC straight to the laptop's hs tty to split Ghostty from tmux/ssh. Meanwhile: Claude's own push notifications to the phone (`agentPushNotifEnabled`, currently false on both)
 - [ ] Clipboard: confirm tmux copy → OSC 52 → laptop clipboard works over SSH
 - [ ] Images (Claude reads the *mini's* clipboard, so laptop screenshots don't paste):
   - [ ] Laptop: screenshots → `~/Screenshots`; LaunchAgent (WatchPaths) copies new files to `homeslice:~/Screenshots/` and updates `latest.png`
   - [ ] Laptop: `clip2hs`: clipboard image → pngpaste → scp to mini → clipboard becomes the remote path; bind to a hotkey
 - [x] Voice input: accepted loss (no mic over SSH)
+
+## Open decisions
+
+- [ ] Security: mini has FileVault off + auto-login, and now holds GitHub, Claude and SupplyTrace gcloud logins. Options: accept; FileVault on (then every reboot needs an unlock, which breaks unattended recovery); or limit what the mini can reach (dev-only gcloud account/role, fine-grained GitHub token)
 
 ## 6. Repos + secrets on mini
 
