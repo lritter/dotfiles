@@ -9,6 +9,9 @@
 # If no tmux server is running on the mini (its login LaunchAgent normally
 # starts one; see homeslice/setup-mini.sh), the server gets started from this
 # SSH session instead. That server's keychain starts locked, so unlock it first.
+# tmux goes through a login shell either way: a server inherits the PATH it
+# starts with, and sshd's bare PATH would leave keybindings (workmux etc.)
+# unable to find anything in /usr/local/bin or ~/.local/bin.
 
 set -u
 HOST="${HS_HOST:-homeslice}"
@@ -18,7 +21,7 @@ TMUX_BIN=/usr/local/bin/tmux
 remote="if ! $TMUX_BIN has-session 2>/dev/null; then \
   echo 'hs: no tmux server running; starting one from SSH (unlocking keychain for it)'; \
   security unlock-keychain ~/Library/Keychains/login.keychain-db; fi; \
-  exec $TMUX_BIN new-session -A -s '$SESSION'"
+  exec /usr/local/bin/bash -lc \"exec $TMUX_BIN new-session -A -s '$SESSION'\""
 
 printf '\033]0;%s\007' "hs: $SESSION"
 quick_fails=0

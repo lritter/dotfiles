@@ -22,7 +22,9 @@ cat >"$PLIST" <<EOF
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/sh</string><string>-c</string>
+    <!-- login shell, so the server (and every keybinding it runs) gets the
+         full PATH from bash_env, not launchd's bare one -->
+    <string>/usr/local/bin/bash</string><string>-lc</string>
     <string>$TMUX_BIN has-session -t main 2&gt;/dev/null || $TMUX_BIN new-session -d -s main -c "\$HOME"</string>
   </array>
   <key>RunAtLoad</key><true/>
@@ -31,7 +33,6 @@ cat >"$PLIST" <<EOF
   <key>EnvironmentVariables</key>
   <dict>
     <key>LANG</key><string>en_US.UTF-8</string>
-    <key>PATH</key><string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/$LABEL.log</string>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/$LABEL.log</string>
