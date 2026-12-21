@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tmux file picker over the files Claude wrote/edited this session, newest
+# tmux and Rex file picker over the files Claude wrote/edited this session, newest
 # first. Preview with bat; on Enter, open per ~/.config/tmux/claude-openers.conf
 # (terminal apps in a full-height left split, GUI apps detached). ctrl-o opens a
 # terminal app in its own new Ghostty window instead, which closes on quit.
@@ -9,6 +9,11 @@
 #     "~/.config/tmux/claude-file-picker.sh '#{pane_id}'"
 # (Inside the popup $TMUX_PANE is the popup's own pane, so the origin pane must
 # be passed in.)
+#
+# In Rex, the claude_files action in ~/.config/rex/init.lua runs it in a floating
+# pane as: claude-file-picker.sh --rex <origin block id>
+# There, ctrl-o opens a new Rex tab, and GUI types go through `rex open`, so they
+# open on the computer you're viewing the session from.
 #
 # Data is written by the claude-session-files plugin's record.sh hook.
 #
@@ -53,18 +58,60 @@ fi
 # so a passed-in "#{pane_id}" arrives literal and cannot be trusted. The popup does
 # not change the session's active pane, so tmux's active pane is the reliable source.
 # Order: an explicit real pane id arg (manual/CLI use) -> active pane -> $TMUX_PANE.
+mux=tmux
+if [ "${1:-}" = --rex ]; then mux=rex; shift; fi
 origin="${1:-}"
+if [ "$mux" = tmux ]; then
 case "$origin" in %[0-9]*) ;; *) origin="" ;; esac
 [ -n "$origin" ] || origin="$(tmux display-message -p '#{pane_id}' 2>/dev/null || true)"
 [ -n "$origin" ] || origin="${TMUX_PANE:-}"
+fi
 state="/tmp/claude-session-files-$(id -u)"
 conf="${HOME}/.config/tmux/claude-openers.conf"
 
 note() { printf '%s\n' "$1"; sleep 1.5; }
 
+# Rex tracks the command that would resume the program in each pane, which for
+# Claude holds its session id: {"program":"claude","cwd":...,"command":
+# ["claude","--resume","<id>",...]}
+rex_claude_record() {
+  rex block call -b "$1" program_resume_records '{}' 2>/dev/null |
+    jq -c 'first(.records[] | select(.program == "claude"))' 2>/dev/null
+}
+
 session_for_pane() {
+  if [ "$mux" = rex ]; then
+    rex_claude_record "$1" |
+      jq -r '.command | .[(index("--resume") // empty) + 1] // empty' 2>/dev/null
+    return
+  fi
   local f="$state/panes/${1#%}"
   [ -f "$f" ] && cat "$f"
+}
+
+# All panes in the origin pane's window.
+window_panes() {
+  if [ "$mux" = rex ]; then
+    rex api call session.list_blocks -s "$1" '{}' 2>/dev/null | jq -r --arg b "$1" '
+      (.blocks[] | select(.block_id == $b) | .window_id) as $w
+      | .blocks[] | select(.window_id == $w) | .block_id' 2>/dev/null
+    return
+  fi
+  local win
+  win="$(tmux display-message -p -t "$1" '#{window_id}' 2>/dev/null || true)"
+  [ -n "$win" ] && tmux list-panes -t "$win" -F '#{pane_id}' 2>/dev/null
+}
+
+pane_cwd() {
+  if [ "$mux" = rex ]; then
+    local d
+    d="$(rex_claude_record "$1" | jq -r '.cwd // empty' 2>/dev/null)"
+    [ -n "$d" ] || d="$(rex block call -b "$1" process '{}' 2>/dev/null |
+      jq -r '.foreground.cwd // .child.cwd // empty' 2>/dev/null)"
+    printf '%s' "$d"
+    return
+  fi
+  tmux display-message -p -t "$1" '#{pane_current_path}' 2>/dev/null || true
 }
 
 # Resolve the session for the origin pane. If the picker was triggered from a
@@ -73,17 +120,14 @@ session_for_pane() {
 sid="$(session_for_pane "$origin")"
 sid_pane="$origin"
 if [ -z "$sid" ] && [ -n "$origin" ]; then
-  win="$(tmux display-message -p -t "$origin" '#{window_id}' 2>/dev/null || true)"
-  if [ -n "$win" ]; then
-    best="" best_mtime=0
-    while IFS= read -r p; do
-      s="$(session_for_pane "$p")"; [ -n "$s" ] || continue
-      lg="$state/sessions/$s.log"; [ -f "$lg" ] || continue
-      m="$(stat -f %m "$lg" 2>/dev/null || echo 0)"
-      if [ "$m" -gt "$best_mtime" ]; then best_mtime="$m"; best="$s"; best_pane="$p"; fi
-    done < <(tmux list-panes -t "$win" -F '#{pane_id}' 2>/dev/null)
-    sid="$best" sid_pane="${best_pane:-}"
-  fi
+  best="" best_mtime=0
+  while IFS= read -r p; do
+    s="$(session_for_pane "$p")"; [ -n "$s" ] || continue
+    lg="$state/sessions/$s.log"; [ -f "$lg" ] || continue
+    m="$(stat -f %m "$lg" 2>/dev/null || echo 0)"
+    if [ "$m" -gt "$best_mtime" ]; then best_mtime="$m"; best="$s"; best_pane="$p"; fi
+  done < <(window_panes "$origin")
+  sid="$best" sid_pane="${best_pane:-}"
 fi
 
 # No session (or no files yet) still opens the picker, for typed/pasted paths.
@@ -92,7 +136,7 @@ log=""
 
 # Display paths relative to the Claude pane's cwd (else ~-abbreviated). The
 # same cwd anchors relative paths typed into the picker.
-base="$(tmux display-message -p -t "${sid_pane:-$origin}" '#{pane_current_path}' 2>/dev/null || true)"
+base="$(pane_cwd "${sid_pane:-$origin}")"
 [ -n "$base" ] || base="/nonexistent"  # never match, never strip "/"
 display_path() {
   case "$1" in
@@ -120,9 +164,12 @@ rbase="$base"
 [ "$rbase" = /nonexistent ] && rbase="$PWD"
 reload="$(printf '%q --list %q %q' "$0" "$rbase" "$listfile") {q}"
 
+window_name='new Ghostty window'
+[ "$mux" = rex ] && window_name='new tab'
+
 out="$(fzf < "$listfile" \
   --prompt="$prompt" \
-  --header='enter: open   ctrl-o: new Ghostty window   or paste any path' \
+  --header="enter: open   ctrl-o: $window_name   or paste any path" \
   --bind "change:reload-sync:$reload" \
   --expect=ctrl-o \
   --delimiter=$'\t' --with-nth=1 --keep-right \
@@ -173,6 +220,17 @@ on run argv
 end run
 OSA
 }
+
+if [ "$mux" = rex ]; then
+  # $cmd is left unquoted to split into words; Rex runs it without a shell.
+  dir="$(dirname "$sel")"
+  case "$mode" in
+    gui)    err="$(rex open "$sel" 2>&1)" ;;
+    window) err="$(rex window new "$(basename "$sel")" -s "$origin" --cwd "$dir" -- $cmd "$sel" 2>&1)" ;;
+    *)      err="$(rex split -b "$origin" --split=left --ratio 40 --cwd "$dir" -- $cmd "$sel" 2>&1)" ;;
+  esac || note "Couldn't open the file: $err"
+  exit 0
+fi
 
 case "$mode" in
   gui)
