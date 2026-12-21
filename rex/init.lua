@@ -7,6 +7,10 @@
 
 local SHELL = "com.superlogical.terminal.shell"
 
+-- Rex takes a command's environment from the account's login shell. The laptop's
+-- is zsh with no startup files, so Homebrew isn't on its PATH. Name bash instead.
+local LOGIN_SHELL = "bash"
+
 -- tmux.conf  bind C-Space send-prefix
 rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
 
@@ -39,7 +43,7 @@ end
 rex.action{
   name  = "side_pane",
   title = "Toggle Side Pane",
-  args  = { tool = "string", command = "array?", on_repeat = "string?" },
+  args  = { tool = "string", command = "array", on_repeat = "string?" },
   run   = function(ctx, args)
     local label = "side:" .. args.tool
     local blocks = check(rex.session.list_blocks{}).blocks
@@ -72,7 +76,9 @@ rex.action{
       layout    = rex.layout.block{
         flavor  = SHELL,
         label   = label,
-        options = { command = args.command, cwd = cwd_of(ctx.block_id) },
+        options = {
+          command = args.command, shell = LOGIN_SHELL, cwd = cwd_of(ctx.block_id),
+        },
       },
     })
   end,
@@ -81,7 +87,8 @@ rex.action{
 rex.bind("ctrl+space>g", "side_pane", { tool = "lazygit", command = { "lazygit" } })
 rex.bind("ctrl+space>e", "side_pane", { tool = "nvim", command = { "nvim" }, on_repeat = "focus" })
 rex.bind("ctrl+space>b", "side_pane", { tool = "yazi", command = { "yazi" } })
-rex.bind("ctrl+space>t", "side_pane", { tool = "shell" })
+-- Named as a command so it's Homebrew's bash; without one, it's macOS's /bin/bash.
+rex.bind("ctrl+space>t", "side_pane", { tool = "shell", command = { "bash", "-l" } })
 
 -- Files Claude wrote in the focused pane's session, in a floating fzf picker.
 -- Shares its script and claude-openers.conf with tmux.
@@ -101,6 +108,7 @@ rex.action{
             "sh", "-c", 'exec "$HOME/.config/tmux/claude-file-picker.sh" --rex "$1"',
             "sh", ctx.block_id,
           },
+          shell = LOGIN_SHELL,
           cwd = cwd_of(ctx.block_id),
         },
       },
