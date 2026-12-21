@@ -225,10 +225,15 @@ if [ "$mux" = rex ]; then
   # $cmd is left unquoted to split into words; Rex runs it without a shell.
   dir="$(dirname "$sel")"
   case "$mode" in
-    gui)    err="$(rex open "$sel" 2>&1)" ;;
+    # rex open returns before the download starts, and the download goes through
+    # the pane it names. This popup is about to close, so name the origin pane.
+    gui)    err="$(REX_BLOCK="$origin" rex -v open "$sel" 2>&1)" ;;
     window) err="$(rex window new "$(basename "$sel")" -s "$origin" --cwd "$dir" -- $cmd "$sel" 2>&1)" ;;
     *)      err="$(rex split -b "$origin" --split=left --ratio 40 --cwd "$dir" -- $cmd "$sel" 2>&1)" ;;
-  esac || note "Couldn't open the file: $err"
+  esac || {
+    printf "Couldn't open the file:\n%s\n\nPress any key to close." "$err"
+    read -rsn1
+  }
   exit 0
 fi
 
